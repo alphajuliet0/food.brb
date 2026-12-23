@@ -2349,7 +2349,6 @@ function youSheet(){
     +row('Photo logging',groqKey()?'Groq key on this device':(geminiKey()?'Gemini key on this device':'Not set up'))
     +'<button class="sheetbtn ghost" id="y-aikey">'+(groqKey()?'AI key settings':'Set up photo logging')+'</button>'
     +'<button class="sheetbtn ghost" id="y-setup">Redo setup</button>'
-    +'<button class="sheetbtn ghost" id="y-export16">Export food history</button>'
     +'<div class="ynote">Everything lives on this phone, private to you. Cloud sync keeps a private backup and feeds the nightly MyFitnessPal import.</div>'
     +'<button class="sheetbtn ghost" id="shcancel">Close</button>');
   bindInboxProfileControls();bindReadProfile();
@@ -2363,50 +2362,6 @@ function youSheet(){
   const yt=sheetEl.querySelector('#y-theme');if(yt)yt.onclick=()=>{toggleTheme();youSheet();};
   sheetEl.querySelectorAll('.yrow.tappable[data-t]').forEach(r=>r.onclick=()=>targetEdit(r.dataset.t,r.dataset.l));
   sheetEl.querySelector('#y-setup').onclick=()=>{closeSheet();showOnboarding(false);};
-  sheetEl.querySelector('#y-export16').onclick=()=>{
-    try {
-      const source=JSON.parse(localStorage.getItem('sadhana-v1')||'null');
-      if(!source||!source.days||Array.isArray(source.days))throw Error();
-      const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-      const scalar=v=>v===null||typeof v==='string'||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v));
-      const pick=(o,keys)=>{
-        if(!record(o))throw Error();
-        const out={};
-        for(const k of keys)if(Object.hasOwn(o,k)){if(!scalar(o[k]))throw Error();out[k]=o[k];}
-        return out;
-      };
-      const food=o=>{
-        const row=pick(o,['id','name','slot','snack','kcal','protein','carbs','fat','fibre','g','grams','pm','source','estimated','sourceDate','ts','trigger']);
-        for(const k of ['base','pbase','portion','provenance'])if(Object.hasOwn(o,k)){
-          if(o[k]===null){row[k]=null;continue;}
-          row[k]=pick(o[k],k==='portion'?['amount','unit']:k==='provenance'?['estimated','basis','inboxId']:['k','p','c','f','fi']);
-        }
-        return row;
-      };
-      const days={};let count=0;
-      for(const date of Object.keys(source.days).sort()){
-        const d=source.days[date];
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!record(d)||!(d.foods==null||Array.isArray(d.foods)))throw Error();
-        const foods=(d.foods||[]).map(food);
-        if(foods.length){days[date]={foods};count+=foods.length;}
-        if(record(d.historicalSummary)){
-          if(!days[date])days[date]={foods:[]};
-          days[date].historicalSummary=pick(d.historicalSummary,['kcal','protein','carbs','fat','fibre']);
-        }
-      }
-      const favorites=(Array.isArray(source.favorites)?source.favorites:[]).map(food);
-      const payload={format:'form.brb.food.v1',days,favorites};
-      const dates=Object.keys(days);
-      if(!count&&!favorites.length&&!dates.length)return alert('No saved food history was found in this installation. Open the original diary and sync it first.');
-      if(!confirm(count+' food entries · '+dates.length+' dates · '+favorites.length+' favourites. '
-        +(dates.length?dates[0]+' to '+dates[dates.length-1]+'. ':'')
-        +'Save the plain JSON to On My iPhone, not iCloud Drive. Your old diary will not change.'))return;
-      const file=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
-      const url=URL.createObjectURL(file),link=document.createElement('a');
-      link.href=url;link.download='form-brb-food-history.json';document.body.append(link);link.click();link.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),60000);
-    } catch {alert('Could not export food history. Nothing has been changed.');}
-  };
   sheetEl.querySelector('#shcancel').onclick=closeSheet;
 }
 document.getElementById('avatar').onclick=youSheet;
